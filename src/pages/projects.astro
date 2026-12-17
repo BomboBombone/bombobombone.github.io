@@ -9,9 +9,9 @@ const posts = await getCollection('posts', ({ data }) => data.published);
 const { projectAllocations } = buildAddressSpace(posts, base);
 ---
 
-<BaseLayout title="My projects — BomboBombone" description="Marco Paciaroni's public projects on GitHub.">
+<BaseLayout title="Open-source projects by Marco Paciaroni — BomboBombone" description="Explore Marco Paciaroni’s public GitHub projects, including the Astro source code for the debugger-inspired BomboBombone security research site.">
   <main class="disassembly-app" id="debugger-content" tabindex="-1">
-    <h1 class="sr-only">Project pointers</h1>
+    <h1 class="sr-only">Open-source projects by Marco Paciaroni</h1>
     <div class="disassembly-toolbar">
       <a class="disassembly-back" href={base} data-history-back aria-label="Back to memory map"><span class="disassembly-back-icon" aria-hidden="true"></span><span>BACK</span></a>
       <div class="disassembly-title"><strong>.PDATA</strong><span>MY PROJECTS</span></div>

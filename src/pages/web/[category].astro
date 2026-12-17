@@ -5,7 +5,7 @@ import type { GetStaticPaths } from 'astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PostStringTable from '../../components/PostStringTable.astro';
 import { buildAddressSpace, type PostAllocation } from '../../data/addressSpace';
-import { webCategories, type WebCategoryDefinition } from '../../data/webCategories';
+import { webCategories, webCategoryFor, type WebCategoryDefinition } from '../../data/webCategories';
 
 export const getStaticPaths = (async () => {
   const posts = await getCollection('posts', ({ data }) => data.published);
@@ -16,7 +16,7 @@ export const getStaticPaths = (async () => {
       category,
       allocations: postAllocations,
       posts: posts
-        .filter((post) => post.data.category === category.category || category.aliases?.includes(post.data.category))
+        .filter((post) => webCategoryFor(post.data.category)?.id === category.id)
         .sort((left, right) => left.data.title.localeCompare(right.data.title, 'en', { sensitivity: 'base' })),
     },
   }));
@@ -30,10 +30,12 @@ interface Props {
 
 const { category, posts, allocations } = Astro.props;
 const base = import.meta.env.BASE_URL;
+const targets = [...new Set(posts.map(post => post.data.category.split(' / ')[0]))].sort().join(' and ');
+const topic = category.label === 'OAuth2' ? 'OAuth 2.0' : category.label.toLowerCase();
 const countLabel = `${posts.length} ${posts.length === 1 ? 'post' : 'posts'}`;
 ---
 
-<BaseLayout title={`${category.label} — BomboBombone`} description={`Published ${category.label.toLowerCase()} security research by Marco Paciaroni.`}>
+<BaseLayout title={`${category.label} research — BomboBombone`} description={`Read Marco Paciaroni’s research on ${topic} in ${targets}. Find ${countLabel} with technical details and links to public references.`}>
   <main class="disassembly-app" id="debugger-content" tabindex="-1">
     <h1 class="sr-only">{category.label} security posts</h1>
     <div class="disassembly-toolbar">

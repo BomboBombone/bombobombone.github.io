@@ -29,9 +29,15 @@ interface Props {
 
 const { region } = Astro.props;
 const base = import.meta.env.BASE_URL;
+const category = webCategories.find(item => item.slug === region.slug);
+const destination = category ? `${base}web/${category.slug}/` : `${base}data/`;
+const moved = Boolean(category) || region.slug === 'web';
+const description = moved
+  ? `Browse published posts on ${region.label} in the research archive.`
+  : `No posts on ${region.label} have been published yet. Browse all research posts instead.`;
 ---
 
-<BaseLayout title={`${region.name} is unmapped — BomboBombone`} description={`No published entries are mapped to ${region.label}.`}>
+<BaseLayout noindex title={`${region.label} — Unmapped address | BomboBombone`} description={description}>
   <main class="disassembly-app" id="debugger-content" tabindex="-1">
     <h1 class="sr-only">{region.name} is unmapped</h1>
     <div class="disassembly-toolbar">
@@ -44,8 +50,11 @@ const base = import.meta.env.BASE_URL;
       <div class="unmapped-glyph" aria-hidden="true"><span>0x00</span><small>NO MAP</small></div>
       <div class="unmapped-copy">
         <p class="unmapped-address">STATUS_ACCESS_VIOLATION · {region.name}</p>
-        <h2 id="unmapped-title">Nothing is mapped here yet.</h2>
-        <p>{region.label} has no published entries.</p>
+        <h2 id="unmapped-title">{moved ? 'This section has moved.' : 'Nothing is mapped here yet.'}</h2>
+        <p>{description}</p>
+        <nav class="about-links" aria-label="Research archive">
+          <a href={destination}>{category ? `${category.label} posts` : 'All posts'}</a>
+        </nav>
         <details class="unmapped-probe">
           <summary>Probe region</summary>
           <pre aria-label="Probe result">&gt; xrefs {region.name}

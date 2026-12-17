@@ -1,5 +1,6 @@
 ---
 import { getCollection, render, type CollectionEntry } from 'astro:content';
+import { webCategoryFor } from '../../data/webCategories';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import HexPostViewer from '../../components/HexPostViewer.astro';
 import { buildAddressSpace, type PostAllocation } from '../../data/addressSpace';
@@ -16,6 +17,10 @@ const { post, allocation } = Astro.props as Props;
 const { Content } = await render(post);
 const { title, description, date, readingTime, category, socialImage, socialImageAlt } = post.data;
 const base = import.meta.env.BASE_URL;
+const group = webCategoryFor(category);
+const parent = group
+  ? { name: group.label, href: `${base}web/${group.slug}/` }
+  : { name: 'All posts', href: `${base}data/` };
 const publishedDate = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(date);
 ---
 
@@ -27,6 +32,8 @@ const publishedDate = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 
   socialImageAlt={socialImageAlt}
   pageType="article"
   publishedTime={date}
+  section={category}
+  parent={parent}
 >
   <main class="note-view" id="debugger-content" tabindex="-1">
     <div class="disassembly-toolbar">
@@ -36,7 +43,11 @@ const publishedDate = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 
     </div>
 
     <header class="post-header">
-      <div class="post-header-kicker">{category} · <time datetime={date.toISOString()}>{publishedDate}</time></div>
+      <div class="post-header-kicker">
+        <a href={parent.href}>{group ? category : parent.name}</a>
+        {!group && ` · ${category}`} · <time datetime={date.toISOString()}>{publishedDate}</time>
+        {' · '}<a href={`${base}profile/`} rel="author">Marco Paciaroni</a>
+      </div>
       <h1>{title}</h1>
       <p>{description}</p>
     </header>

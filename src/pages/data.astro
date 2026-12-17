@@ -1,15 +1,17 @@
 ---
 import { getCollection } from 'astro:content';
+import { webCategories, webCategoryFor } from '../data/webCategories';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PostStringTable from '../components/PostStringTable.astro';
 import { buildAddressSpace } from '../data/addressSpace';
 
 const base = import.meta.env.BASE_URL;
 const posts = (await getCollection('posts', ({ data }) => data.published)).sort((a, b) => a.data.title.localeCompare(b.data.title, 'en', { sensitivity: 'base' }));
+const active = new Set(posts.map(post => webCategoryFor(post.data.category)?.id));
 const { postAllocations } = buildAddressSpace(posts, base);
 ---
 
-<BaseLayout title="All posts — BomboBombone" description="All posts by Marco Paciaroni, listed alphabetically.">
+<BaseLayout title="Security research and CVE write-ups — BomboBombone" description={`Browse all ${posts.length} research posts by Marco Paciaroni, including MediaWiki and XenForo CVE write-ups, sorted alphabetically by title.`}>
   <main class="disassembly-app" id="debugger-content" tabindex="-1">
     <h1 class="sr-only">Published research posts</h1>
     <div class="disassembly-toolbar">
@@ -17,6 +19,12 @@ const { postAllocations } = buildAddressSpace(posts, base);
       <div class="disassembly-title"><strong>.DATA</strong><span>ALL POSTS</span></div>
       <span class="disassembly-count">{posts.length} {posts.length === 1 ? 'post' : 'posts'}</span>
     </div>
+
+    <nav class="archive-topics" aria-label="Browse posts by topic">
+      {webCategories.filter(topic => active.has(topic.id)).map(topic => (
+        <a href={`${base}web/${topic.slug}/`}>{topic.label}</a>
+      ))}
+    </nav>
 
     <PostStringTable posts={posts} allocations={postAllocations} tableId="data-table" resizeKey="data" />
   </main>

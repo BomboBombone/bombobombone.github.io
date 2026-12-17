@@ -30,7 +30,7 @@ const targetGroups = Array.from(groupedCredits, ([target, classMap]) => ({
 const groupId = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 ---
 
-<BaseLayout title={`${credits.length} public CVEs — BomboBombone`} description={`${credits.length} public CVEs credited to Marco Paciaroni, grouped by target and bug class with research write-ups and advisories.`}>
+<BaseLayout title={`${credits.length} public CVEs by Marco Paciaroni — BomboBombone`} description={`${credits.length} public CVEs credited to Marco Paciaroni, grouped by target and bug class with research write-ups and advisories.`}>
   <main class="about-app" id="debugger-content" tabindex="-1">
     <div class="disassembly-toolbar">
       <a class="disassembly-back" href={base} data-history-back aria-label="Back to memory map"><span class="disassembly-back-icon" aria-hidden="true"></span><span>BACK</span></a>
@@ -46,7 +46,7 @@ const groupId = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-
         <p>Grouped by target and bug class, with a write-up and public references for each finding.</p>
         <nav class="about-links" aria-label="Profile links">
           <a href="https://github.com/BomboBombone" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
-          <a href={`${base}profile/`}>Profile symbols</a>
+          <a href={`${base}profile/`}>Author profile</a>
           <a href={`${base}data/`}>All posts</a>
         </nav>
       </div>

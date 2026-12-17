@@ -8,6 +8,6 @@ export default defineConfig({
   build: { inlineStylesheets: 'always' },
   // Inline small page scripts to avoid extra requests on GitHub Pages.
   vite: { build: { assetsInlineLimit: 10240 } },
-  markdown: { shikiConfig: { langAlias: { bbcode: 'plaintext' } } },
-  integrations: [sitemap()],
+  markdown: { shikiConfig: { theme: 'github-dark-high-contrast', langAlias: { bbcode: 'plaintext' } } },
+  integrations: [sitemap({ filter: url => !new URL(url).pathname.startsWith('/unmapped/') })],
 });

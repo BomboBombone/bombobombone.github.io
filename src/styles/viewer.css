@@ -42,7 +42,7 @@
 .hex-post-content a:hover { color: var(--text-strong); }
 .hex-post-content code { padding: 1px 4px; background: var(--surface); color: var(--syntax-value); font-family: var(--mono); font-size: 0.9em; }
 .hex-post-content pre { overflow: auto; padding: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: var(--mono); font-size: 12px; line-height: 1.55; }
-.hex-post-content pre code { padding: 0; background: transparent; color: inherit; }
+.hex-post-content pre code { font-size: inherit; padding: 0; background: transparent; color: inherit; }
 .hex-post-content hr { margin: 24px 0; border: 0; border-top: 1px solid var(--border); }
 .hex-post-source { min-height: 220px; margin: 0; overflow: auto; color: var(--text); font-family: var(--mono); font-size: 13px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
 .hex-post-byte-dump { --hex-dump-row-height: 29px; --hex-dump-font-size: 10px; display: none; min-width: 0; background: var(--bg); font-family: var(--mono); font-variant-numeric: tabular-nums; }

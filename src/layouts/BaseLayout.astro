@@ -12,6 +12,9 @@ interface Props {
   socialImageAlt?: string;
   pageType?: 'website' | 'article';
   publishedTime?: Date;
+  noindex?: boolean;
+  section?: string;
+  parent?: { name: string; href: string };
 }
 
 const {
@@ -19,14 +22,71 @@ const {
   description,
   socialTitle = title,
   socialImage,
-  socialImageAlt = socialTitle,
+  socialImageAlt = socialImage ? socialTitle : 'BomboBombone avatar',
   pageType = 'website',
   publishedTime,
+  noindex = false,
+  section,
+  parent,
 } = Astro.props;
-const canonical = new URL(Astro.url.pathname, Astro.site ?? 'https://bombobombone.github.io');
-const absoluteSocialImage = socialImage
-  ? new URL(socialImage.replace(/^\//, ''), Astro.site ?? 'https://bombobombone.github.io').toString()
-  : undefined;
+const pagePath = Astro.url.pathname === '/404/' ? '/404.html' : Astro.url.pathname;
+const canonical = new URL(pagePath, Astro.site ?? 'https://bombobombone.github.io');
+const url = (path: string) => new URL(path, canonical.origin).href;
+const absoluteSocialImage = url(socialImage ?? '/favicon.png');
+const author = {
+  '@type': 'Person',
+  '@id': url('/profile/#author'),
+  name: 'Marco Paciaroni',
+  alternateName: 'BomboBombone',
+  url: url('/profile/'),
+  sameAs: ['https://github.com/BomboBombone'],
+};
+const site = {
+  '@type': 'WebSite',
+  '@id': url('/#website'),
+  url: url('/'),
+  name: 'BomboBombone',
+  alternateName: 'BomboBombone.exe',
+  author: { '@id': author['@id'] },
+};
+const pageId = canonical.href + '#page';
+const isProfile = canonical.pathname === '/profile/';
+const page = {
+  '@type': isProfile ? 'ProfilePage' : pageType === 'article' ? 'WebPage' : 'CollectionPage',
+  '@id': pageId,
+  url: canonical.href,
+  name: title,
+  description,
+  inLanguage: 'en',
+  isPartOf: { '@id': site['@id'] },
+  ...(isProfile && { mainEntity: { '@id': author['@id'] } }),
+};
+const graph: object[] = [site, author, page];
+if (pageType === 'article') {
+  graph.push({
+    '@type': 'BlogPosting',
+    '@id': canonical.href + '#article',
+    mainEntityOfPage: { '@id': pageId },
+    headline: socialTitle,
+    description,
+    articleSection: section,
+    author: { '@id': author['@id'] },
+    datePublished: publishedTime?.toISOString(),
+    image: socialImage ? absoluteSocialImage : undefined,
+    inLanguage: 'en',
+  });
+}
+if (parent) {
+  const trail = [{ name: site.name, href: '/' }, parent, { name: socialTitle, href: canonical.href }];
+  graph.push({
+    '@type': 'BreadcrumbList',
+    itemListElement: trail.map(({ name, href }, i) => ({
+      '@type': 'ListItem', position: i + 1, name, item: url(href),
+    })),
+  });
+}
+const structuredData = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })
+  .replaceAll('<', '\\u003c');
 ---
 
 <!doctype html>
@@ -35,25 +95,29 @@ const absoluteSocialImage = socialImage
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
+    <meta name="author" content={author.name} />
+    <meta name="robots" content={noindex ? 'noindex,follow' : 'max-image-preview:large'} />
+    {!noindex && <script type="application/ld+json" is:inline set:html={structuredData} />}
     <meta name="theme-color" content="#070b10" />
     <link rel="icon" type="image/webp" sizes="40x40" href={icon} />
-    <link rel="canonical" href={canonical} />
+    {!noindex && <link rel="canonical" href={canonical} />}
     <meta property="og:type" content={pageType} />
     <meta property="og:site_name" content="BomboBombone.exe" />
     <meta property="og:title" content={socialTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    {absoluteSocialImage && <meta property="og:image" content={absoluteSocialImage} />}
-    {absoluteSocialImage && <meta property="og:image:secure_url" content={absoluteSocialImage} />}
-    {absoluteSocialImage && <meta property="og:image:width" content="1200" />}
-    {absoluteSocialImage && <meta property="og:image:height" content="630" />}
-    {absoluteSocialImage && <meta property="og:image:alt" content={socialImageAlt} />}
+    <meta property="og:image" content={absoluteSocialImage} />
+    <meta property="og:image:secure_url" content={absoluteSocialImage} />
+    <meta property="og:image:width" content={socialImage ? "1200" : "256"} />
+    <meta property="og:image:height" content={socialImage ? "630" : "256"} />
+    <meta property="og:image:alt" content={socialImageAlt} />
+    {section && <meta property="article:section" content={section} />}
     {publishedTime && <meta property="article:published_time" content={publishedTime.toISOString()} />}
-    <meta name="twitter:card" content={absoluteSocialImage ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:card" content={socialImage ? 'summary_large_image' : 'summary'} />
     <meta name="twitter:title" content={socialTitle} />
     <meta name="twitter:description" content={description} />
-    {absoluteSocialImage && <meta name="twitter:image" content={absoluteSocialImage} />}
-    {absoluteSocialImage && <meta name="twitter:image:alt" content={socialImageAlt} />}
+    <meta name="twitter:image" content={absoluteSocialImage} />
+    <meta name="twitter:image:alt" content={socialImageAlt} />
     <title>{title}</title>
   </head>
   <body class="debugger-body">

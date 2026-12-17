@@ -4,7 +4,9 @@ const pathParts = Astro.url.pathname.split('/').filter(Boolean);
 const page = pathParts.at(-1);
 const view = isMemoryMap
   ? 'memory map'
-  : page === 'profile'
+  : page === '404' || page === '404.html'
+    ? 'unmapped'
+    : page === 'profile'
     ? 'symbol view'
     : page === 'data'
       ? '.data'

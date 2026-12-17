@@ -16,7 +16,7 @@ const editorId = `hex-post-editor-${baseAddress.toString(16)}`;
 const byteDumpListId = `hex-post-bytes-${baseAddress.toString(16)}`;
 ---
 
-<section class="hex-post-viewer" data-hex-viewer data-base-address={baseAddress.toString(16)} data-byte-length={mappedByteLength} data-region-id={regionId} data-region-name={regionName} aria-label="Research post viewer">
+<section class="hex-post-viewer is-hiding-bytes" data-hex-viewer data-base-address={baseAddress.toString(16)} data-byte-length={mappedByteLength} data-region-id={regionId} data-region-name={regionName} aria-label="Research post viewer">
   <div class="hex-post-toolbar">
     <div class="hex-post-view-title"><strong>POST VIEW</strong><span>TEXT / UTF-8</span></div>
     <div class="hex-post-modes" role="group" aria-label="Post content view">
@@ -28,7 +28,7 @@ const byteDumpListId = `hex-post-bytes-${baseAddress.toString(16)}`;
 
   <div class="hex-post-columns" role="group" aria-label="Post columns">
     <span class="hex-post-column-address">ADDRESS<button class="hex-post-column-resizer" type="button" role="separator" aria-orientation="vertical" aria-label="Resize address column" aria-controls={editorId} aria-valuemin="120" aria-valuenow="144" aria-valuemax="152" data-hex-address-resizer></button></span>
-    <span class="hex-post-column-content">MARKDOWN</span>
+    <span class="hex-post-column-content" data-view-label>ARTICLE</span>
     <span class="hex-post-column-bytes">BYTES</span>
   </div>
 
@@ -96,42 +96,49 @@ const byteDumpListId = `hex-post-bytes-${baseAddress.toString(16)}`;
 
     const encoder = new TextEncoder();
     const formatAddress = (address: number) => address.toString(16).padStart(16, '0').toUpperCase();
-    const formatBytes = (value: string) => Array.from(encoder.encode(value), (byte) => byte.toString(16).padStart(2, '0').toUpperCase()).join(' ');
-    const sourceBytes = encoder.encode(sourceView.textContent ?? '');
-    const sourceHexBytes = Array.from(sourceBytes, (byte) => byte.toString(16).padStart(2, '0').toUpperCase());
-    const sourceTextBytes = Array.from(sourceBytes, (byte) => byte >= 0x20 && byte <= 0x7e ? String.fromCharCode(byte) : '·');
+    let sourceHexBytes: string[] = [];
+    let sourceTextBytes: string[] = [];
     let byteDumpLayout = '';
 
-    const dumpCharacterWidth = (viewerWidth: number) => {
-      const fontSize = viewerWidth <= 480 ? 9 : viewerWidth <= 700 ? 9.5 : 10;
-      return fontSize * 0.602;
-    };
-    const bytesForDumpWidth = (hexWidth: number, viewerWidth: number) => {
-      const characterWidth = dumpCharacterWidth(viewerWidth);
+    // Measure the actual monospace advance, including system font substitutions.
+    const measure = document.createElement('span');
+    measure.textContent = '0'.repeat(100);
+    measure.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;white-space:pre;width:max-content;pointer-events:none';
+    measure.className = 'hex-post-byte-buffer';
+    measure.setAttribute('aria-hidden', 'true');
+    byteDump.append(measure);
+    const dumpCharacterWidth = () => measure.getBoundingClientRect().width / 100 || 8;
+    let characterWidth = 8;
+    const bytesForDumpWidth = (hexWidth: number) => {
       const fittingBytes = Math.floor(((Math.max(0, hexWidth - 8) / characterWidth) + 1) / 3);
       return Math.max(4, Math.min(256, Math.floor(fittingBytes / 2) * 2));
     };
-    const requiredTextWidth = (bytesPerRow: number, viewerWidth: number) => Math.ceil(bytesPerRow * dumpCharacterWidth(viewerWidth)) + 8;
+    const requiredTextWidth = (bytesPerRow: number) => Math.ceil(bytesPerRow * characterWidth) + 8;
 
     const bytesPerDumpRow = () => {
       const renderedHexWidth = byteHexResizer?.parentElement?.getBoundingClientRect().width;
       const configuredHexWidth = Number.parseFloat(getComputedStyle(viewer).getPropertyValue('--hex-dump-hex-width'));
       const hexWidth = configuredHexWidth || renderedHexWidth || 180;
-      const viewerWidth = viewer.getBoundingClientRect().width;
-      return bytesForDumpWidth(hexWidth, viewerWidth);
+      return bytesForDumpWidth(hexWidth);
     };
 
     const rebuildByteDump = () => {
+      if (!sourceHexBytes.length) {
+        const source = encoder.encode(sourceView.textContent ?? '');
+        sourceHexBytes = Array.from(source, byte => byte.toString(16).padStart(2, '0').toUpperCase());
+        sourceTextBytes = Array.from(source, byte => byte >= 32 && byte <= 126 ? String.fromCharCode(byte) : '·');
+      }
       const bytesPerRow = bytesPerDumpRow();
-      const layout = `${bytesPerRow}:${sourceBytes.length}`;
+      const layout = `${bytesPerRow}:${sourceHexBytes.length}`;
+      status.textContent = `${formatAddress(baseAddress)} · ${sourceHexBytes.length} UTF-8 bytes · ${bytesPerRow} per row`;
       if (layout === byteDumpLayout) return;
-      const rowCount = Math.ceil(sourceBytes.length / bytesPerRow);
+      const rowCount = Math.ceil(sourceHexBytes.length / bytesPerRow);
       const addressLines = new Array<string>(rowCount);
       const hexLines = new Array<string>(rowCount);
       const textLines = new Array<string>(rowCount);
 
       for (let rowIndex = 0, offset = 0; rowIndex < rowCount; rowIndex += 1, offset += bytesPerRow) {
-        const end = Math.min(sourceBytes.length, offset + bytesPerRow);
+        const end = Math.min(sourceHexBytes.length, offset + bytesPerRow);
         addressLines[rowIndex] = (baseAddress + offset).toString(16).padStart(8, '0').toUpperCase();
         hexLines[rowIndex] = sourceHexBytes.slice(offset, end).join(' ');
         textLines[rowIndex] = sourceTextBytes.slice(offset, end).join('');
@@ -141,7 +148,6 @@ const byteDumpListId = `hex-post-bytes-${baseAddress.toString(16)}`;
       byteHexBuffer.textContent = hexLines.join('\n');
       byteTextBuffer.textContent = textLines.join('\n');
       byteDumpLayout = layout;
-      status.textContent = `${formatAddress(baseAddress)} · ${sourceBytes.length} UTF-8 bytes · ${bytesPerRow} per row`;
     };
 
     let byteDumpRebuildFrame = 0;
@@ -173,7 +179,7 @@ const byteDumpListId = `hex-post-bytes-${baseAddress.toString(16)}`;
 
     const rangeLastTop = (textNode: Text, endOffset: number, editorTop: number) => {
       const range = document.createRange();
-      range.setStart(textNode, 0);
+      range.setStart(textNode, Math.max(0, endOffset - 1));
       range.setEnd(textNode, endOffset);
       const rects = Array.from(range.getClientRects());
       range.detach();
@@ -237,6 +243,12 @@ const byteDumpListId = `hex-post-bytes-${baseAddress.toString(16)}`;
     };
 
     const rebuildGutters = (force = false) => {
+      if (!byteDump.hidden) return;
+      if (!addresses.getClientRects().length) {
+        status.textContent = `${mappedByteLength} UTF-8 bytes in ${regionName}`;
+        gutterLayout = '';
+        return;
+      }
       const active = sourceView.hidden ? rendered : sourceView;
       const editorRect = editor.getBoundingClientRect();
       const layout = `${sourceView.hidden ? 'rendered' : 'source'}:${Math.round(active.clientWidth)}:${Math.round(active.scrollHeight)}:${document.fonts?.status ?? 'ready'}`;
@@ -256,16 +268,10 @@ const byteDumpListId = `hex-post-bytes-${baseAddress.toString(16)}`;
       rows.sort((left, right) => left.top - right.top).forEach((row) => {
         const encoded = encoder.encode(row.text);
         const addressRow = document.createElement('div');
-        const bytesRow = document.createElement('div');
         addressRow.className = 'hex-post-gutter-row';
-        bytesRow.className = 'hex-post-gutter-row';
         addressRow.style.top = `${row.top}px`;
-        bytesRow.style.top = `${row.top}px`;
         addressRow.textContent = formatAddress(baseAddress + offset);
-        bytesRow.textContent = formatBytes(row.text) || '—';
-        bytesRow.title = `${encoded.length} UTF-8 bytes`;
         addresses.append(addressRow);
-        bytes.append(bytesRow);
         offset += encoded.length;
       });
 
@@ -301,6 +307,7 @@ const byteDumpListId = `hex-post-bytes-${baseAddress.toString(16)}`;
     const setAddressWidth = (width: number, persist = false) => {
       const bounded = Math.round(Math.min(maximumAddressWidth, Math.max(minimumAddressWidth, width)));
       viewer.style.setProperty('--hex-address-width', `${bounded}px`);
+      viewer.closest<HTMLElement>('.note-view')?.style.setProperty('--hex-address-width', `${bounded}px`);
       addressResizer?.setAttribute('aria-valuenow', String(bounded));
       if (persist) {
         try { localStorage.setItem(addressWidthStorageKey, String(bounded)); } catch {}
@@ -364,7 +371,7 @@ const byteDumpListId = `hex-post-bytes-${baseAddress.toString(16)}`;
       const reservedSpace = compact ? 36 : tablet ? 44 : 56;
       const minimumAddress = compact ? 70 : tablet ? 84 : 88;
       const minimumHex = compact ? 120 : tablet ? 150 : 180;
-      const minimumText = requiredTextWidth(bytesForDumpWidth(minimumHex, width), width);
+      const minimumText = requiredTextWidth(bytesForDumpWidth(minimumHex));
       const maximumAddress = Math.max(minimumAddress, Math.min(176, width - minimumHex - minimumText - reservedSpace));
       const address = Math.min(maximumAddress, Math.max(minimumAddress, preferredByteAddressWidth));
       const availableWidth = width - address - reservedSpace;
@@ -373,7 +380,7 @@ const byteDumpListId = `hex-post-bytes-${baseAddress.toString(16)}`;
       while (validHexWidth < invalidHexWidth) {
         const candidate = Math.ceil((validHexWidth + invalidHexWidth) / 2);
         const remainingTextWidth = availableWidth - candidate;
-        const candidateIsValid = remainingTextWidth >= requiredTextWidth(bytesForDumpWidth(candidate, width), width);
+        const candidateIsValid = remainingTextWidth >= requiredTextWidth(bytesForDumpWidth(candidate));
         if (candidateIsValid) validHexWidth = candidate;
         else invalidHexWidth = candidate - 1;
       }
@@ -381,6 +388,7 @@ const byteDumpListId = `hex-post-bytes-${baseAddress.toString(16)}`;
       return { minimumAddress, maximumAddress, minimumHex, maximumHex };
     };
     const applyByteColumnWidths = (persist = false) => {
+      characterWidth = dumpCharacterWidth();
       const bounds = byteColumnBounds();
       const address = Math.round(Math.min(bounds.maximumAddress, Math.max(bounds.minimumAddress, preferredByteAddressWidth)));
       const hex = Math.round(Math.min(bounds.maximumHex, Math.max(bounds.minimumHex, preferredByteHexWidth)));
@@ -393,7 +401,7 @@ const byteDumpListId = `hex-post-bytes-${baseAddress.toString(16)}`;
       byteHexResizer?.setAttribute('aria-valuemax', String(Math.round(bounds.maximumHex)));
       byteHexResizer?.setAttribute('aria-valuenow', String(hex));
       const textWidth = Math.max(0, viewer.clientWidth - address - hex - (viewer.clientWidth <= 480 ? 36 : viewer.clientWidth <= 700 ? 44 : 56));
-      byteHexResizer?.setAttribute('aria-valuetext', `${hex} pixels; ${bytesForDumpWidth(hex, viewer.clientWidth)} bytes per row; ${Math.round(textWidth)} pixels for decoded text`);
+      byteHexResizer?.setAttribute('aria-valuetext', `${hex} pixels; ${bytesForDumpWidth(hex)} bytes per row; ${Math.round(textWidth)} pixels for decoded text`);
       if (persist) {
         preferredByteAddressWidth = address;
         preferredByteHexWidth = hex;
@@ -445,13 +453,13 @@ const byteDumpListId = `hex-post-bytes-${baseAddress.toString(16)}`;
         resizer.addEventListener('pointercancel', stop);
       });
     };
-    applyByteColumnWidths();
     bindByteColumnResizer(byteAddressResizer, 'address');
     bindByteColumnResizer(byteHexResizer, 'hex');
     window.addEventListener('resize', () => {
-      applyByteColumnWidths();
-      if (viewer.classList.contains('is-byte-mode')) scheduleByteDumpRebuild();
-      else scheduleRebuild();
+      if (!byteDump.hidden) {
+        applyByteColumnWidths();
+        scheduleByteDumpRebuild();
+      } else scheduleRebuild();
     }, { passive: true });
 
     const setMode = (mode: string) => {
@@ -466,8 +474,12 @@ const byteDumpListId = `hex-post-bytes-${baseAddress.toString(16)}`;
         button.classList.toggle('is-active', active);
         button.setAttribute('aria-pressed', String(active));
       });
-      if (byteMode) rebuildByteDump();
-      else scheduleRebuild();
+      const label = viewer.querySelector('[data-view-label]');
+      if (label) label.textContent = sourceView.hidden ? 'ARTICLE' : 'MARKDOWN';
+      if (byteMode) {
+        applyByteColumnWidths();
+        rebuildByteDump();
+      } else scheduleRebuild(true);
     };
 
     modeButtons.forEach((button) => button.addEventListener('click', () => setMode(button.dataset.hexMode ?? 'rendered')));

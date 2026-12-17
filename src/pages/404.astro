@@ -1,0 +1,17 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Page not found — BomboBombone" description="This address is outside the memory map.">
+  <main class="disassembly-app" id="debugger-content" tabindex="-1">
+    <div class="post-header">
+      <p class="post-header-kicker">404 · UNMAPPED ADDRESS</p>
+      <h1>Page not found</h1>
+      <p>The link may be outdated. Search the memory map or browse all published posts.</p>
+      <nav class="about-links" aria-label="Find a page">
+        <a href="/">Memory map</a>
+        <a href="/data/">All posts</a>
+      </nav>
+    </div>
+  </main>
+</BaseLayout>

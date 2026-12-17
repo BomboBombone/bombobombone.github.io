@@ -16,7 +16,7 @@ const { post, allocation } = Astro.props as Props;
 const { Content } = await render(post);
 const { title, description, date, readingTime, category, socialImage, socialImageAlt } = post.data;
 const base = import.meta.env.BASE_URL;
-const publishedDate = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).format(date);
+const publishedDate = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(date);
 ---
 
 <BaseLayout
@@ -31,12 +31,12 @@ const publishedDate = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 
   <main class="note-view" id="debugger-content" tabindex="-1">
     <div class="disassembly-toolbar">
       <a class="disassembly-back" href={base} data-history-back aria-label="Back to memory map"><span class="disassembly-back-icon" aria-hidden="true"></span><span>BACK</span></a>
-      <div class="disassembly-title"><strong>{allocation.regionName.toUpperCase()}</strong><span>{category}</span></div>
-      <span class="disassembly-count">{publishedDate} · {readingTime}</span>
+      <div class="disassembly-title"><strong>{allocation.regionName.toUpperCase()}</strong></div>
+      <span class="disassembly-count">{readingTime} read</span>
     </div>
 
     <header class="post-header">
-      <div class="post-header-kicker">{category} · {publishedDate}</div>
+      <div class="post-header-kicker">{category} · <time datetime={date.toISOString()}>{publishedDate}</time></div>
       <h1>{title}</h1>
       <p>{description}</p>
     </header>

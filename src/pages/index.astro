@@ -7,20 +7,13 @@ import { buildAddressSpace, formatAddress } from '../data/addressSpace';
 const publishedPosts = await getCollection('posts', ({ data }) => data.published);
 const base = import.meta.env.BASE_URL;
 const { regions, mapStart, mapEnd, postAllocations } = buildAddressSpace(publishedPosts, base);
-const normalizeSearchText = (value: string) => value
-  .replace(/[`*_#[\]()>~|{}]/g, ' ')
-  .replace(/\s+/g, ' ')
-  .trim()
-  .toLowerCase();
 const searchablePosts = [...publishedPosts]
   .sort((left, right) => right.data.date.getTime() - left.data.date.getTime())
-  .map((post, index) => ({
+  .map((post) => ({
     post,
     allocation: postAllocations[post.slug],
-    index,
-    titleSearch: normalizeSearchText(post.data.title),
-    metaSearch: normalizeSearchText(`${post.slug} ${post.data.category} ${post.data.description}`),
-    bodySearch: normalizeSearchText(post.body),
+    titleSearch: post.data.title.toLowerCase(),
+    metaSearch: `${post.slug} ${post.data.category} ${post.data.description}`.toLowerCase(),
   }));
 const mapSpan = mapEnd - mapStart;
 const mapStyle = (base: string, size: string) => {
@@ -40,8 +33,8 @@ const childIdsByParent = regions.reduce<Record<string, string[]>>((groups, regio
     <h1 class="sr-only">BomboBombone research memory map</h1>
     <p class="sr-only" role="status" aria-live="polite" data-analysis-announcer></p>
     <div class="map-toolbar">
-      <div class="map-title"><strong>MEMORY MAP</strong></div>
-      <label class="map-filter" for="region-search"><span>Search</span><input id="region-search" name="search" type="search" autocomplete="off" aria-label="Search posts by CVE, title, bug class, or article text" aria-controls="post-search-results memory-list" placeholder="CVE, title, or article text" spellcheck="false" /></label>
+      <div class="map-title"><strong>MEMORY MAP</strong><a href={base + "data/"}>All posts</a></div>
+      <label class="map-filter" for="region-search"><span>Search</span><input id="region-search" name="search" type="search" autocomplete="off" aria-label="Search posts by CVE, title, bug class, or article text" aria-controls="post-search-results memory-list" placeholder="Search posts…" spellcheck="false" /></label>
       <span class="map-count" data-range-count>{regions.length} ranges</span>
     </div>
 
@@ -73,15 +66,14 @@ const childIdsByParent = regions.reduce<Record<string, string[]>>((groups, regio
         <div class="post-search-header" role="row">
           <span role="columnheader">ADDRESS</span><span role="columnheader">POST</span><span role="columnheader">BUG CLASS</span>
         </div>
-        {searchablePosts.map(({ post, allocation, index, titleSearch, metaSearch, bodySearch }) => (
+        {searchablePosts.map(({ post, allocation, titleSearch, metaSearch }) => (
           <div
             class="post-search-row"
             role="row"
             data-post-search-row
             data-search-title={titleSearch}
             data-search-meta={metaSearch}
-            data-search-body={bodySearch}
-            data-search-order={index}
+            data-slug={post.slug}
           >
             <span class="post-search-address" role="cell">{formatAddress(allocation.contentAddress)}</span>
             <span class="post-search-copy" role="cell">
@@ -208,11 +200,20 @@ const childIdsByParent = regions.reduce<Record<string, string[]>>((groups, regio
       });
     };
 
-    const applySearch = () => {
+    // Fetch full text once, only when someone actually searches.
+    let indexRequest: Promise<Record<string, string>> | undefined;
+    let revision = 0;
+    const applySearch = async () => {
+      const current = ++revision;
+      clearTimeout(searchAnnouncement);
       const query = filterInput?.value.trim().toLowerCase() ?? '';
       const tokens = query.split(/\s+/).filter(Boolean);
       const searching = tokens.length > 0;
 
+      const url = new URL(location.href);
+      if (query) url.searchParams.set('q', filterInput!.value.trim());
+      else url.searchParams.delete('q');
+      if (url.href !== location.href) history.replaceState(history.state, '', url);
       if (searching) cancelAnalysis(true);
 
       if (navigationBand) navigationBand.hidden = searching;
@@ -231,26 +232,43 @@ const childIdsByParent = regions.reduce<Record<string, string[]>>((groups, regio
         return;
       }
 
-      const score = (row: HTMLElement) => {
+      let bodies: Record<string, string> = {};
+      let limited = false;
+      if (!indexRequest) {
+        postSearchRows.forEach(row => { row.hidden = true; });
+        if (postSearchEmpty) postSearchEmpty.hidden = true;
+        if (rangeCount) rangeCount.textContent = 'Searching…';
+      }
+      try {
+        indexRequest ??= fetch('/search.json').then(response => {
+          if (!response.ok) throw new Error('Search index unavailable');
+          return response.json();
+        });
+        bodies = await indexRequest;
+      } catch {
+        if (current !== revision) return;
+        indexRequest = undefined;
+        limited = true;
+      }
+      if (current !== revision) return;
+      const matches = postSearchRows.flatMap(row => {
         const title = row.dataset.searchTitle ?? '';
         const meta = row.dataset.searchMeta ?? '';
-        const body = row.dataset.searchBody ?? '';
-        return tokens.reduce((total, token) => total
-          + (title.includes(token) ? 12 : 0)
-          + (meta.includes(token) ? 6 : 0)
-          + (body.includes(token) ? 2 : 0), title.includes(query) ? 18 : 0);
-      };
-      const matches = postSearchRows
-        .filter((row) => {
-          const content = `${row.dataset.searchTitle ?? ''} ${row.dataset.searchMeta ?? ''} ${row.dataset.searchBody ?? ''}`;
-          return tokens.every((token) => content.includes(token));
-        })
-        .sort((left, right) => score(right) - score(left)
-          || Number(left.dataset.searchOrder ?? 0) - Number(right.dataset.searchOrder ?? 0));
+        const body = bodies[row.dataset.slug ?? ''] ?? '';
+        let score = title.includes(query) ? 18 : 0;
+        for (const token of tokens) {
+          const points = (title.includes(token) ? 12 : 0)
+            + (meta.includes(token) ? 6 : 0)
+            + (body.includes(token) ? 2 : 0);
+          if (!points) return [];
+          score += points;
+        }
+        return [{ row, score }];
+      }).sort((a, b) => b.score - a.score).map(match => match.row);
       const matchSet = new Set(matches);
       postSearchRows.forEach((row) => { row.hidden = !matchSet.has(row); });
-      if (postSearchList) postSearchList.append(...matches);
-      if (rangeCount) rangeCount.textContent = `${matches.length} ${matches.length === 1 ? 'post' : 'posts'}`;
+      postSearchList?.append(...matches);
+      if (rangeCount) rangeCount.textContent = (limited ? 'Metadata only · ' : '') + `${matches.length} ${matches.length === 1 ? 'post' : 'posts'}`;
       if (postSearchEmpty) postSearchEmpty.hidden = matches.length > 0;
       if (postSearchQuery) postSearchQuery.textContent = filterInput?.value.trim() ?? '';
       clearTimeout(searchAnnouncement);
@@ -347,7 +365,10 @@ const childIdsByParent = regions.reduce<Record<string, string[]>>((groups, regio
         if (rows[0]) selectRegion(rows[0]);
         return;
       }
-      const steppedAnalysis = reducedMotion && !forceAnalysis;
+      if (reducedMotion || !forceAnalysis) {
+        settleNavigationToSelection();
+        return;
+      }
 
       analysisRunning = true;
       analysisRoot.classList.remove('is-finalizing');
@@ -357,7 +378,7 @@ const childIdsByParent = regions.reduce<Record<string, string[]>>((groups, regio
       if (analysisStatus) analysisStatus.textContent = 'analyzing';
       if (analysisAnnouncer) analysisAnnouncer.textContent = 'Autoanalysis started.';
       setNavigationAddress(mapStart);
-      await wait(steppedAnalysis ? randomDelay(35, 70) : randomDelay(50, 100));
+      await wait(randomDelay(50, 100));
 
       for (const row of topLevelRows) {
         if (!analysisRunning) return;
@@ -365,22 +386,16 @@ const childIdsByParent = regions.reduce<Record<string, string[]>>((groups, regio
         const size = rowSize(row);
         const end = Math.min(mapEnd, start + Math.max(1, size));
         setAnalysisState(row, 'active');
-        if (steppedAnalysis) {
-          setNavigationAddress(start);
-          await wait(randomDelay(45, 90));
-          setNavigationAddress(end);
-        } else {
-          const duration = 130 + Math.min(210, Math.sqrt(size / mapSpan) * 540);
-          await sweepAddress(start, end, duration);
-        }
+        const duration = 130 + Math.min(210, Math.sqrt(size / mapSpan) * 540);
+        await sweepAddress(start, end, duration);
         if (!analysisRunning) return;
         setAnalysisState(row, 'mapped');
-        await wait(steppedAnalysis ? randomDelay(20, 55) : sectionDelay());
+        await wait(sectionDelay());
       }
 
       if (analysisStatus) analysisStatus.textContent = 'finalizing';
       analysisRoot.classList.add('is-finalizing');
-      await wait(steppedAnalysis ? randomDelay(30, 60) : randomDelay(140, 190));
+      await wait(randomDelay(140, 190));
       finishAnalysis(true);
     };
 
@@ -425,6 +440,22 @@ const childIdsByParent = regions.reduce<Record<string, string[]>>((groups, regio
     filterInput?.addEventListener('input', applySearch);
     filterInput?.addEventListener('keydown', (event) => { if (event.key === 'Escape' && filterInput.value) { filterInput.value = ''; applySearch(); } });
     syncNavigationVisibility();
-    void runInitialAnalysis();
+    // Persist expanded groups for browsers that re-create the page on Back.
+    const saveGroups = () => {
+      const expanded = rows.filter(row => row.getAttribute('aria-expanded') === 'true');
+      history.replaceState({ ...history.state, groups: expanded.map(row => row.dataset.regionId) }, '');
+    };
+    for (const row of rows) {
+      if (row.dataset.childIds) row.addEventListener('click', saveGroups);
+      if (history.state?.groups?.includes(row.dataset.regionId)) setExpanded(row, true);
+    }
+    const restoreSearch = () => {
+      if (!filterInput) return;
+      filterInput.value = new URLSearchParams(location.search).get('q') ?? '';
+      void applySearch();
+    };
+    window.addEventListener('popstate', restoreSearch);
+    if (new URLSearchParams(location.search).has('q')) restoreSearch();
+    else void runInitialAnalysis();
   </script>
 </BaseLayout>

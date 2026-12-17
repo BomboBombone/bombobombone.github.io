@@ -57,7 +57,7 @@ const base = import.meta.env.BASE_URL;
     <title>{title}</title>
   </head>
   <body class="debugger-body">
-    <a class="skip-link" href="#debugger-content">Skip to debugger view</a>
+    <a class="skip-link" href="#debugger-content">Skip to content</a>
     <SiteHeader />
     <div id="app-main"><slot /></div>
     <SiteFooter />
@@ -79,10 +79,6 @@ const base = import.meta.env.BASE_URL;
 </html>
 
 <script>
-  import { installBitmapText } from '../scripts/bitmap-text';
-
-  void installBitmapText();
-
   const resizableTables = document.querySelectorAll<HTMLElement>('[data-resizable-table]');
   const columnDialog = document.querySelector<HTMLDialogElement>('[data-column-dialog]');
   const columnWidth = document.querySelector<HTMLInputElement>('#column-width');
@@ -124,14 +120,14 @@ const base = import.meta.env.BASE_URL;
       if (Array.isArray(saved) && saved.length === headerCells.length && saved.every((width, index): width is number => typeof width === 'number' && Number.isFinite(width) && width >= minimumWidths[index] && width <= 2000)) setWidths(saved);
     } catch {}
 
-    const resize = (index: number, delta: number, startingWidths: number[]): void => {
+    const resize = (index: number, delta: number, startingWidths: number[], persist = true): void => {
       const widths = [...startingWidths];
       const minimumCurrent = minimumWidths[index] || 112;
       const minimumNext = minimumWidths[index + 1] || 160;
       const boundedDelta = Math.min(startingWidths[index + 1] - minimumNext, Math.max(minimumCurrent - startingWidths[index], delta));
       widths[index] += boundedDelta;
       widths[index + 1] -= boundedDelta;
-      setWidths(widths, true);
+      setWidths(widths, persist);
     };
 
     handles.forEach((handle, index) => {
@@ -170,9 +166,10 @@ const base = import.meta.env.BASE_URL;
         const move = (moveEvent: PointerEvent): void => {
           const delta = moveEvent.clientX - startX;
           if (Math.abs(delta) > 3) dragged = true;
-          if (dragged) resize(index, delta, startingWidths);
+          if (dragged) resize(index, delta, startingWidths, false);
         };
         const stop = (): void => {
+          if (dragged) setWidths(measuredWidths(), true);
           document.body.classList.remove('is-resizing-columns');
           handle.removeEventListener('pointermove', move);
           handle.removeEventListener('pointerup', stop);

@@ -17,11 +17,10 @@ interface Props {
   href?: string;
 }
 
-const { id, base, size, type, protect, name, surface, description, notes, state, depth = 0, parentId = '', childIds = [], hidden = false, href = '' } = Astro.props;
+const { id, base, size, type, protect, name, description, state, depth = 0, parentId = '', childIds = [], hidden = false, href = '' } = Astro.props;
 const external = href.startsWith('http');
 const expandable = childIds.length > 0;
 const navigable = Boolean(href) && !expandable;
-const searchText = [id, base, size, type, protect, name, surface, description, notes, state].join(' ');
 ---
 
 {navigable ? (
@@ -38,15 +37,9 @@ const searchText = [id, base, size, type, protect, name, surface, description, n
     data-child-ids={childIds.length ? childIds.join(' ') : undefined}
     data-base={base}
     data-size={size}
-    data-type={type}
-    data-protect={protect}
     data-name={name}
-    data-surface={surface}
     data-description={description}
-    data-notes={notes}
     data-state={state}
-    data-href={href}
-    data-search={searchText}
     aria-current="false"
     aria-expanded={undefined}
     aria-controls={undefined}
@@ -71,15 +64,9 @@ const searchText = [id, base, size, type, protect, name, surface, description, n
     data-child-ids={childIds.length ? childIds.join(' ') : undefined}
     data-base={base}
     data-size={size}
-    data-type={type}
-    data-protect={protect}
     data-name={name}
-    data-surface={surface}
     data-description={description}
-    data-notes={notes}
     data-state={state}
-    data-href={href}
-    data-search={searchText}
     aria-current="false"
     aria-expanded={expandable ? 'false' : undefined}
     aria-controls={expandable ? childIds.map((childId) => `region-${childId}`).join(' ') : undefined}

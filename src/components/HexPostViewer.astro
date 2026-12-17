@@ -303,7 +303,6 @@ const byteDumpListId = `hex-post-bytes-${baseAddress.toString(16)}`;
       const computed = Number.parseFloat(getComputedStyle(viewer).getPropertyValue('--hex-address-width'));
       return Number.isFinite(computed) ? computed : defaultAddressWidth;
     };
-    addressResizer?.setAttribute('aria-valuenow', String(Math.round(getAddressWidth())));
     const setAddressWidth = (width: number, persist = false) => {
       const bounded = Math.round(Math.min(maximumAddressWidth, Math.max(minimumAddressWidth, width)));
       viewer.style.setProperty('--hex-address-width', `${bounded}px`);
@@ -358,7 +357,7 @@ const byteDumpListId = `hex-post-bytes-${baseAddress.toString(16)}`;
       return fallback;
     };
     let preferredByteAddressWidth = readSavedWidth(byteAddressStorageKey, 104);
-    let preferredByteHexWidth = readSavedWidth(byteHexStorageKey, Math.min(520, Math.max(180, viewer.clientWidth * 0.52)));
+    let preferredByteHexWidth = readSavedWidth(byteHexStorageKey, 0);
     const byteColumnWidth = (column: ByteColumn) => {
       const property = column === 'address' ? '--hex-dump-address-width' : '--hex-dump-hex-width';
       const width = Number.parseFloat(getComputedStyle(viewer).getPropertyValue(property));
@@ -391,7 +390,8 @@ const byteDumpListId = `hex-post-bytes-${baseAddress.toString(16)}`;
       characterWidth = dumpCharacterWidth();
       const bounds = byteColumnBounds();
       const address = Math.round(Math.min(bounds.maximumAddress, Math.max(bounds.minimumAddress, preferredByteAddressWidth)));
-      const hex = Math.round(Math.min(bounds.maximumHex, Math.max(bounds.minimumHex, preferredByteHexWidth)));
+      const preferred = preferredByteHexWidth || Math.min(520, viewer.clientWidth * 0.52);
+      const hex = Math.round(Math.min(bounds.maximumHex, Math.max(bounds.minimumHex, preferred)));
       viewer.style.setProperty('--hex-dump-address-width', `${address}px`);
       viewer.style.setProperty('--hex-dump-hex-width', `${hex}px`);
       byteAddressResizer?.setAttribute('aria-valuemin', String(Math.round(bounds.minimumAddress)));
@@ -483,12 +483,10 @@ const byteDumpListId = `hex-post-bytes-${baseAddress.toString(16)}`;
     };
 
     modeButtons.forEach((button) => button.addEventListener('click', () => setMode(button.dataset.hexMode ?? 'rendered')));
-    setMode('rendered');
+    // The observer delivers the initial measurement after layout.
     new ResizeObserver(() => {
       addressResizer?.setAttribute('aria-valuenow', String(Math.round(getAddressWidth())));
       if (!viewer.classList.contains('is-byte-mode')) scheduleRebuild();
     }).observe(editor);
-    window.addEventListener('load', () => scheduleRebuild(), { once: true });
-    document.fonts?.ready.then(() => scheduleRebuild());
   });
 </script>

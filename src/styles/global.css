@@ -48,7 +48,7 @@
 
 @font-face {
   font-family: "Spleen Bitmap";
-  src: url("/fonts/spleen-8x16.woff2") format("woff2");
+  src: url("../assets/spleen-title.woff2") format("woff2");
   font-style: normal;
   font-weight: 400;
   font-display: swap;

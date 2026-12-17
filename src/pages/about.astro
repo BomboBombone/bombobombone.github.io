@@ -1,5 +1,6 @@
 ---
 import { getCollection } from 'astro:content';
+import avatar from '../assets/avatar.webp?inline';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { researchCredits } from '../data/researchCredits';
 
@@ -38,7 +39,7 @@ const groupId = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-
     </div>
 
     <header class="about-hero">
-      <img src={`${base}favicon.png`} alt="Marco Paciaroni" width="136" height="136" />
+      <img src={avatar} alt="" width="136" height="136" />
       <div class="about-hero-copy">
         <p class="about-kicker">MARCO PACIARONI · BomboBombone</p>
         <h1>Currently public CVEs: {credits.length}</h1>
